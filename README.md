@@ -85,4 +85,6 @@ Each function has a help page, for example `?variogram.glm` and `?dist.sph`. Run
 
 GPL (>= 3). Author and maintainer: Pierre Bady.
 
+Developed with AI assistance (Claude, Anthropic) and actively reviewed by Pierre Bady.
+
 Bug reports: <https://github.com/badozor/depvario/issues>
