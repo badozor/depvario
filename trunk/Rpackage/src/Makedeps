@@ -1,0 +1,1 @@
+distSphere.o: distSphere.c distSphere.h
