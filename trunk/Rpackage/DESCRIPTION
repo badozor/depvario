@@ -1,10 +1,10 @@
 Package: depvario
 Type: Package
-Title: Temporal and spatial variabilitiues and more
+Title: Temporal and spatial variabilities and more
 Version: 0.1.0
 Authors@R: person("Pierre", "Bady", role = c("aut", "cre"),
                   email = "pierre.bady@gmail.com")
-Description: contains various fonction related to the analysis and modelling of the temporal and spatial variabilities and structured data.
+Description: contains various functions related to the analysis and modelling of the temporal and spatial variabilities and structured data.
 License: GPL (>= 3)
 URL: https://github.com/badozor/depvario
 BugReports: https://github.com/badozor/depvario/issues
