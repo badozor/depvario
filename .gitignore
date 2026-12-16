@@ -10,3 +10,8 @@ myenv
 trunk/doc/geneformer_biomarker_ft
 trunk/strtools/build/
 
+
+# fichiers compilés
+*.o
+*.so
+*.dll
