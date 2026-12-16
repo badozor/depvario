@@ -21,8 +21,38 @@
 # ==============================================================================
 
 ###################
-# calcul des distances sphériques
-dyn.load("distSphere.dll")
+# calcul des distances sphÃ©riques
+#' Great-circle distances between geographical sites
+#'
+#' Computes the distances along the surface of a sphere between sites given
+#' by their latitude and longitude, using the spherical law of cosines.
+#'
+#' @param lat,long latitudes and longitudes of the sites, in decimal degrees
+#'   (or in radians if `conv = FALSE`). Same length.
+#' @param conv logical; convert `lat` and `long` from degrees to radians.
+#' @param R radius of the sphere. The default, 6378.137, is the equatorial
+#'   radius of the Earth (WGS 84) in km, so distances are in km.
+#' @param labels optional labels of the sites, stored as the `Labels`
+#'   attribute of the result (needed by [nb.select()]).
+#'
+#' @details
+#' The distance between sites \eqn{i} and \eqn{j} is
+#' \deqn{d_{ij} = R \arccos(\cos\phi_i \cos\phi_j \cos(\lambda_j - \lambda_i) +
+#'   \sin\phi_i \sin\phi_j)}{d = R acos(cos(lat_i) cos(lat_j) cos(long_j - long_i) + sin(lat_i) sin(lat_j))}
+#' computed by the C routine `distSphere`. The law of cosines loses precision
+#' for very close sites (a few metres): two identical sites can get a tiny
+#' non-zero distance, or `NaN` if rounding pushes the argument of `acos`
+#' above 1.
+#'
+#' @return An object of class `dist` (lower triangle, by columns), usable with
+#'   [as.matrix()] or as the `dis` argument of [variogram()].
+#' @seealso [dist.sph.cond()], [nb.select()], [variogram()]
+#' @examples
+#' lat  <- c(48.8566, 45.7640, 43.2965)
+#' long <- c(2.3522, 4.8357, 5.3698)
+#' d <- dist.sph(lat, long, labels = c("Paris", "Lyon", "Marseille"))
+#' round(d, 2)    # Paris-Lyon: 391.94 km
+#' @export
 dist.sph <- function(lat,long,conv=TRUE,R=6378.137,labels=NULL){
   if (length(lat) != length(long))
     stop("Non convenient tabnames length")
@@ -42,6 +72,36 @@ dist.sph <- function(lat,long,conv=TRUE,R=6378.137,labels=NULL){
   class(w) <- "dist"
   return(w)
 }
+#' Great-circle distances within groups of sites
+#'
+#' Same as [dist.sph()], but only pairs of sites belonging to the same group
+#' get their great-circle distance. Pairs of sites in different groups get
+#' the conventional distance \eqn{10^{20}}, so that they are never
+#' neighbours.
+#'
+#' @inheritParams dist.sph
+#' @param fac a factor (or integer vector) giving the group of each site, for
+#'   instance the river basin of each station.
+#'
+#' @details
+#' Computed by the C routine `distSphereCond`. Consequences of the
+#' \eqn{10^{20}} convention:
+#' * [nb.select()] never returns pairs of sites from different groups;
+#' * with [variogram()], `breaks` and `xlim` must be given explicitly (the
+#'   defaults, computed on `max(dis)`, are unusable); pairs of different
+#'   groups then fall outside the classes and are ignored, giving a
+#'   within-group variogram;
+#' * missing values of `fac` are all coded by the same integer, so sites with
+#'   a missing group are treated as one group: remove them first.
+#'
+#' @return An object of class `dist`.
+#' @seealso [dist.sph()], [nb.select()]
+#' @examples
+#' lat  <- c(48.8566, 45.7640, 43.2965)
+#' long <- c(2.3522, 4.8357, 5.3698)
+#' dist.sph.cond(lat, long, fac = factor(c("A", "A", "B")),
+#'               labels = c("Paris", "Lyon", "Marseille"))
+#' @export
 dist.sph.cond <- function(lat,long,fac,conv=TRUE,R=6378.137,labels=NULL){
   if (length(lat) != length(long))
     stop("Non convenient tabnames length")
@@ -61,6 +121,24 @@ dist.sph.cond <- function(lat,long,fac,conv=TRUE,R=6378.137,labels=NULL){
   class(w) <- "dist"
   return(w)
 }
+#' Select pairs of neighbouring sites
+#'
+#' Lists the pairs of sites whose distance is strictly below a threshold.
+#'
+#' @param x a labelled `dist` object, typically from [dist.sph()] or
+#'   [dist.sph.cond()] with `labels` given. The function fails if the
+#'   `Labels` attribute is missing.
+#' @param thrd distance threshold, in the units of `x` (km for [dist.sph()]).
+#'
+#' @return A data frame with columns `nb1` and `nb2`, the labels of the two
+#'   sites of each pair (each pair listed once).
+#' @seealso [dist.sph()], [dist.sph.cond()]
+#' @examples
+#' lat  <- c(48.8566, 45.7640, 43.2965)
+#' long <- c(2.3522, 4.8357, 5.3698)
+#' d <- dist.sph(lat, long, labels = c("Paris", "Lyon", "Marseille"))
+#' nb.select(d, thrd = 400)    # Paris-Lyon and Lyon-Marseille
+#' @export
 nb.select <- function(x,thrd=1){
   labels <- attributes(x)$Labels
   x <- as.matrix(x)
@@ -70,19 +148,3 @@ nb.select <- function(x,thrd=1){
   names(w) <- c("nb1","nb2")
   return(w)
 }
-
-
-require(maptools)
-dist2 <- dist.sph.cond(bob$Latitude,bob$Longitude,fac=as.factor(bob$basin.km2),labels=bob$Site.code)
-mapcountry <- read.shape("H:\\EFIplus\\UpdateTableWorking2\\RSIGefi\\Countries.shp")
-ploymap1 <- Map2lines(mapcountry)
-plot(c(-10,30),c(37,70), asp=1, type='n', xlab="longitude (in dec. deg.)", ylab="latitude (in dec. deg.)",panel.first=c(grid()))
-for (j in 1:length(ploymap1)) lines(ploymap1[[j]],col="brown",lwd=1)
-points(tabmod[,c("Longitude","Latitude")],pch=20,cex=2,col="black")
-points(tabmod[,c("Longitude","Latitude")][as.character(nb.select(dist2,5)[,1]),],pch=20,cex=1,col="red")
-points(tabmod[,c("Longitude","Latitude")][as.character(nb.select(dist2,2)[,1]),],pch=20,cex=1,col="orange")
-points(tabmod[,c("Longitude","Latitude")][as.character(nb.select(dist2,1)[,1]),],pch=20,cex=1,col="green")
-legend(-10,70,legend=c("calibration sites","distNB: < 1 km ","distNB: 1 - 2 km","distNB: 2 - 5 km"),col=c("black","green","orange","red"),pch=20,pt.cex=c(2,1,1,1))
-
-
-
