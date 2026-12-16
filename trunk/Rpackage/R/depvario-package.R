@@ -9,5 +9,8 @@
 #'   given by latitude and longitude, optionally within groups;
 #' * [nb.select()]: pairs of sites closer than a threshold.
 #'
+#' Developed with AI assistance (Claude, Anthropic) and actively reviewed by
+#' Pierre Bady.
+#'
 #' @keywords internal
 "_PACKAGE"
