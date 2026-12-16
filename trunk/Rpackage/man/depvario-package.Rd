@@ -17,6 +17,10 @@ given by latitude and longitude, optionally within groups;
 \item \code{\link[=nb.select]{nb.select()}}: pairs of sites closer than a threshold.
 }
 }
+\details{
+Developed with AI assistance (Claude, Anthropic) and actively reviewed by
+Pierre Bady.
+}
 \seealso{
 Useful links:
 \itemize{
