@@ -1,0 +1,107 @@
+---
+title: "Spatial dependence of a marker measured on cells"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Spatial dependence of a marker measured on cells}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
+                      fig.width = 6, fig.height = 4.5)
+```
+
+This vignette uses `variogram()` on single cells from a tissue section.
+Each cell has a position (centroid, in µm) and a measured value, here the
+log intensity of a marker. The question is whether neighbouring cells have
+more similar values than distant ones, and up to which distance.
+
+*Developed with AI assistance (Claude, Anthropic) and actively reviewed by
+Pierre Bady.*
+
+## Data
+
+The data are simulated so that the true answer is known: 400 cells placed
+at random in a 1000 × 1000 µm field, a marker driven by a spatial field with
+an exponential covariance (range parameter 80 µm), and an effect of cell
+area. Replace this block with your own table of centroids and measures.
+
+```{r data}
+library(depvario)
+set.seed(42)
+n <- 400
+cells <- data.frame(x = runif(n, 0, 1000), y = runif(n, 0, 1000),
+                    area = rlnorm(n, log(150), 0.3))   # µm²
+dis <- dist(cells[, c("x", "y")])
+
+S <- exp(-as.matrix(dis) / 80)                        # spatial field
+field <- drop(t(chol(S)) %*% rnorm(n))
+cells$marker <- 2 + 0.004 * cells$area + 0.6 * field + rnorm(n, sd = 0.3)
+head(cells)
+```
+
+`dis` must be a `dist` object with the cells in the same order as the
+values. For coordinates on a sphere, use `dist.sph()` instead of `dist()`.
+
+## Variogram of the marker
+
+Distance classes are 25 µm wide. Only the first 16 classes (up to 400 µm)
+are used to fit the exponential model: beyond that, classes hold fewer
+pairs and the variogram gets noisy. `subset` indexes classes, not
+distances, so always give it explicitly.
+
+```{r raw}
+brk <- c(-0.01, seq(0, 1000, by = 25))
+variogram(cells$marker, dis = dis, breaks = brk, xlim = c(0, 600),
+          subset = 1:16, start = list(c0 = 0.1, c1 = 0.4, scal = 80),
+          ylim = c(0, 0.7), sub = "Marker intensity")
+```
+
+The semi-variance rises then levels off: cells closer than the estimated
+dependence distance (blue vertical line, about 170 µm) share part of their
+marker level. The fitted `scal` (about 80 µm) recovers the simulated value.
+The nugget `c0` is the variance left at very short distance (measurement
+noise and cell-to-cell variation), `c0 + c1` the sill.
+
+## Variogram of model residuals
+
+Cell area also drives the marker. Fit a model with the covariate, then
+check whether the residuals are still spatially dependent. With a `glm`,
+`variogram()` uses its deviance residuals.
+
+```{r glm}
+mod <- glm(marker ~ area, family = gaussian, data = cells)
+variogram(mod, dis = dis, breaks = brk, xlim = c(0, 600),
+          subset = 1:16, start = list(c0 = 0.1, c1 = 0.4, scal = 80),
+          ylim = c(0, 0.7), sub = "Residuals of marker ~ area")
+```
+
+The structure remains: area does not explain it. Standard errors from
+`mod` are too small, and a model accounting for spatial dependence (GEE,
+mixed model with a spatial term) is needed.
+
+## Without spatial structure
+
+For comparison, shuffling the positions breaks any link between distance
+and value. The variogram is then flat around the variance of the marker,
+and the exponential fit has no meaningful range (it may even fail, in
+which case only the empirical variogram is drawn).
+
+```{r shuffle}
+dis0 <- dist(cells[sample(n), c("x", "y")])
+variogram(cells$marker, dis = dis0, breaks = brk, xlim = c(0, 600),
+          subset = 1:16, start = list(c0 = 0.1, c1 = 0.4, scal = 80),
+          ylim = c(0, 0.7), verbose = FALSE, sub = "Shuffled positions")
+```
+
+## Practical notes
+
+- Choose the class width so that each class holds enough pairs (a few
+  hundred at least). The grey band narrows as the number of pairs grows.
+- Fit on distances up to about half the field size.
+- If `nls()` fails, adjust `start` to the scale of the data: `c0` near
+  the first semi-variance, `c0 + c1` near the plateau, `scal` around a
+  third of the distance where the plateau is reached.
+- The grey band ignores the dependence between pairs sharing a cell: read
+  it as an indication of spread, not as a test.
