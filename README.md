@@ -1,4 +1,4 @@
-# depvario
+# depvario <img src="logo/depvario_hex.png" align="right" width="130" alt="depvario logo"/>
 
 **depvario** is an R package for the analysis and modelling of the spatial and temporal dependence of structured data. It provides:
 
