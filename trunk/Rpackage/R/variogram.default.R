@@ -1,3 +1,78 @@
+#' Variogram of a numeric variable
+#'
+#' Default method of [variogram()]: computes and plots the empirical
+#' semi-variogram of a numeric vector (raw variable, residuals extracted by
+#' hand, ...) and fits an exponential variogram model by non-linear least
+#' squares. Same computation as [variogram.glm()].
+#'
+#' @param x a numeric vector, one value per observation.
+#' @param dis distances between the observations, an object of class `dist`
+#'   (for instance `dist(coords)` or [dist.sph()]), with the observations in
+#'   the same order as in `x`.
+#' @param type type of residuals. Currently ignored: deviance residuals are
+#'   always used by the `glm` method.
+#' @param add.lowess logical; add a lowess smooth of the empirical
+#'   semi-variances (red line).
+#' @param exp.adj logical; fit and draw the exponential model (green line).
+#' @param sub main title of the plot.
+#' @param breaks break points of the distance classes, in the units of `dis`.
+#'   By default, classes of width 5 starting at `min(dis)`.
+#' @param xlim range of distances shown on the plot; also the range of the
+#'   grid (step 1) used to compute the dependence distance.
+#' @param verbose logical; print the `nls` summary, the dependence distance,
+#'   the threshold and the sill.
+#' @param gammatol fraction of the sill defining the dependence distance
+#'   (default 0.9).
+#' @param add.sd logical; draw a confidence band around the mean
+#'   semi-variance of each class (grey).
+#' @param level confidence level of that band (default 0.9).
+#' @param start list of starting values `c0`, `c1` and `scal` for [nls()].
+#'   Adapt them to the scale of the data.
+#' @param subset indices of the **distance classes** (rows of the empirical
+#'   variogram, not distances) used to fit the exponential model. The default,
+#'   `2:(xlim[2] - 1)`, is expressed in distance units and often makes [nls()]
+#'   fail: give it explicitly.
+#' @param ... further graphical arguments passed to [plot()], such as `ylim`.
+#'
+#' @details
+#' Each pair of observations \eqn{(i, j)} gives a half squared difference
+#' \eqn{(x_i - x_j)^2 / 2}. Pairs are grouped into distance classes
+#' (`breaks`), and the mean distance, mean semi-variance \eqn{\gamma(h)} and
+#' number of pairs are computed for each class. The exponential model
+#' \deqn{\gamma(h) = c_0 + c_1 (1 - \exp(-h / scal))}
+#' is then fitted by [nls()] to the classes selected by `subset`: `c0` is the
+#' nugget, `c0 + c1` the sill and `scal` the range parameter. The dependence
+#' distance ("lag distance") is the smallest distance, on a grid of step 1,
+#' at which the fitted model reaches `gammatol` times the sill.
+#'
+#' The confidence band is mean \eqn{\pm} t-quantile \eqn{\times} sd /
+#' \eqn{\sqrt{n}} within each class. Pairs of a class share observations
+#' and are not independent, so the band is optimistic: read it as an
+#' indication of dispersion, not as a test.
+#'
+#' If [nls()] fails, the error is caught by [try()], its message printed, and
+#' the empirical variogram is drawn without the fitted model.
+#'
+#' @return Called for its side effects: a plot and, when `verbose = TRUE`,
+#'   printed results. Returns `NULL` invisibly.
+#' @seealso [variogram()], [dist.sph()], [nls()]
+#' @references
+#' Cressie, N. (1993). *Statistics for Spatial Data*, revised edition. Wiley,
+#' New York.
+#'
+#' Zuur, A. F., Ieno, E. N., Walker, N. J., Saveliev, A. A. and Smith, G. M.
+#' (2009). *Mixed Effects Models and Extensions in Ecology with R*. Springer,
+#' New York.
+#' @examples
+#' set.seed(2)
+#' n <- 150
+#' xy <- cbind(runif(n, 0, 100), runif(n, 0, 100))
+#' dis <- dist(xy)
+#' z <- drop(t(chol(exp(-as.matrix(dis) / 20))) %*% rnorm(n))
+#' variogram(z, dis = dis, breaks = c(-0.01, seq(0, 100, by = 5)),
+#'           xlim = c(0, 100), subset = 1:10,
+#'           start = list(c0 = 0.1, c1 = 1, scal = 20))
+#' @export
 variogram.default <- function (x, dis, type = "deviance", add.lowess = TRUE, exp.adj = TRUE, 
 		sub = "Variogram", breaks = c(-0.01, seq(min(dis), max(dis), 
 						by = 5)), xlim = c(min(dis), max(dis)), verbose = TRUE, 

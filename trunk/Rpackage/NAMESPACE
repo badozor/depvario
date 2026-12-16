@@ -2,3 +2,6 @@
 exportPattern(".")
 # load DLL
 useDynLib(depvario)
+# S3 methods
+S3method(variogram, default)
+S3method(variogram, glm)
