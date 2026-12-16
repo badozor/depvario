@@ -1,1 +1,88 @@
-in construction by p.bady
+# depvario
+
+**depvario** is an R package for the analysis and modelling of the spatial and temporal dependence of structured data. It provides:
+
+- **Residual variograms**: `variogram()` computes and plots the empirical semi-variogram of the deviance residuals of a fitted `glm` (`variogram.glm()`) or of any numeric vector (`variogram.default()`), and fits an exponential variogram model by non-linear least squares. Use it to check whether the residuals of a model are spatially dependent.
+- **Great-circle distances**: `dist.sph()` computes the distances (in km) between sites given by latitude and longitude. `dist.sph.cond()` does the same, but only within groups of sites, such as river basins. Both are implemented in C.
+- **Neighbourhoods**: `nb.select()` lists the pairs of sites that are closer than a threshold.
+
+> **Status:** early development (version 0.1.0). The API may change.
+
+## Installation
+
+The package sources are in the `trunk/Rpackage` folder of this repository. A C compiler is needed: Rtools on Windows, Xcode command line tools on macOS.
+
+```r
+# install.packages("remotes")
+remotes::install_github("badozor/depvario", subdir = "trunk/Rpackage")
+```
+
+## Quick start
+
+### Variogram of model residuals
+
+```r
+library(depvario)
+
+# simulated data: 200 sites with an exponential spatial structure
+set.seed(1)
+n  <- 200
+xy <- cbind(x = runif(n, 0, 100), y = runif(n, 0, 100))
+dis <- dist(xy)
+z  <- drop(t(chol(0.8 * exp(-as.matrix(dis) / 15))) %*% rnorm(n))
+cov1 <- rnorm(n)
+y  <- 1 + 0.5 * cov1 + z + rnorm(n, sd = 0.3)
+
+mod <- glm(y ~ cov1, family = gaussian)
+
+variogram(mod, dis = dis,
+          breaks = c(-0.01, seq(0, 100, by = 5)),   # distance classes of width 5
+          xlim   = c(0, 100),
+          subset = 1:10,                            # fit the model on classes 0-50
+          start  = list(c0 = 0.1, c1 = 0.7, scal = 15))
+```
+
+The plot shows the mean semi-variance in each distance class with a confidence band, a lowess smooth and the fitted exponential model. The console shows the fitted nugget (`c0`), partial sill (`c1`) and range parameter (`scal`), and the distance at which the model reaches 90 % of the sill.
+
+**Tips**
+
+- Always set `subset`. It selects the distance classes (rows of the empirical variogram) used for the fit, not distances.
+- Adapt `start` to the scale of your residuals.
+- Give `breaks` in the units of `dis`: km with `dist.sph()`, degrees with `dist()` on raw coordinates.
+
+### Distances between sites
+
+```r
+lat  <- c(48.8566, 45.7640, 43.2965)
+long <- c(2.3522, 4.8357, 5.3698)
+d <- dist.sph(lat, long, labels = c("Paris", "Lyon", "Marseille"))
+round(d, 2)            # Paris-Lyon: 391.94 km
+
+nb.select(d, thrd = 400)   # pairs of sites closer than 400 km
+
+# distances within groups only: pairs from different groups get 1e20
+dist.sph.cond(lat, long, fac = factor(c("A", "A", "B")),
+              labels = c("Paris", "Lyon", "Marseille"))
+```
+
+### Typical workflow
+
+1. Fit a model (`glm`) to site data.
+2. Compute the distances between sites with `dist.sph()`.
+3. Check the residuals with `variogram()`.
+4. If the residuals are spatially dependent, model the dependence (GEE, mixed model with a spatial random effect, BYM model). Alternatively, use `nb.select()` to drop or group neighbouring sites.
+
+## Documentation
+
+Each function has a help page, for example `?variogram.glm` and `?dist.sph`. Run `help(package = "depvario")` for the full list.
+
+## References
+
+- Cressie, N. (1993). *Statistics for Spatial Data*, revised edition. Wiley, New York.
+- Zuur, A. F., Ieno, E. N., Walker, N. J., Saveliev, A. A. and Smith, G. M. (2009). *Mixed Effects Models and Extensions in Ecology with R*. Springer, New York.
+
+## License
+
+GPL (>= 3). Author and maintainer: Pierre Bady.
+
+Bug reports: <https://github.com/badozor/depvario/issues>
