@@ -74,11 +74,13 @@ dist.sph.cond(lat, long, fac = factor(c("A", "A", "B")),
 
 
 ## Future development
-structured data modelling
 
- * spatial information integrated in the model (GEE, mixed model with a spatial random effect, BYM model)
- * kinship models (a regression onfamily data)
- * zzz
+The `trunk/development` folder holds scripts that are not yet part of the package. They prepare extensions to the modelling of structured data:
+
+- **Spatial dependence in the model**: GEE, mixed models with a spatial random effect, BYM models.
+- **Kinship models**: regression on family data, where the relatedness of individuals enters a polygenic mixed model through the kinship matrix. `TestForGee-v3.R` tests one SNP with lmekin (coxme), lme, lmer, pedigreemm, hglm and GEE, and runs on R 4.6.2. `CHANGES_TestForGee-v3.md` lists what changed since the 2012 version (`TestForGee-v0_2012.R`) and what was tested. `mock_data_TestForGee-v1.R` builds mock data to run the script.
+
+These scripts are work in progress: their code may change before it moves into the package.
 
 ## Documentation
 
