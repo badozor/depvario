@@ -72,6 +72,14 @@ dist.sph.cond(lat, long, fac = factor(c("A", "A", "B")),
 3. Check the residuals with `variogram()`.
 4. If the residuals are spatially dependent, model the dependence (GEE, mixed model with a spatial random effect, BYM model). Alternatively, use `nb.select()` to drop or group neighbouring sites.
 
+
+## Future development
+structured data modelling
+
+ * spatial information integrated in the model (GEE, mixed model with a spatial random effect, BYM model)
+ * kinship models (a regression onfamily data)
+ * zzz
+
 ## Documentation
 
 Each function has a help page, for example `?variogram.glm` and `?dist.sph`. Run `help(package = "depvario")` for the full list.
