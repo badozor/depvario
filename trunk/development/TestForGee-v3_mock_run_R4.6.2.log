@@ -1,0 +1,342 @@
+> library(Matrix)
+> library(nlme)
+> library(MASS)
+> library(coxme)
+> library(kinship2)
+> library(gee)
+> library(lme4)
+> library(boot)
+> has_pkg <- function(p) requireNamespace(p, quietly = TRUE)
+> make_L <- function(A, method = c("chol", "eigen"), 
++     tol = 1e-08) {
++     method <- match.arg(method)
++     A <- as.matrix(A)
++     if (method  .... [TRUNCATED] 
+> add_Z <- function(data, L, prefix = "Z") {
++     stopifnot(identical(rownames(data), rownames(L)))
++     colnames(L) <- paste0(prefix, seq_len(ncol( .... [TRUNCATED] 
+> lme_kin <- function(fixed, data, A, method = "ML", 
++     L = NULL, ...) {
++     A <- as.matrix(A)[rownames(data), rownames(data)]
++     if (is.null .... [TRUNCATED] 
+> lmer_kin <- function(formula, data, A, id = "uid", 
++     REML = FALSE) {
++     ctrl <- lmerControl(check.nobs.vs.nlev = "ignore", check.nobs.vs.nRE .... [TRUNCATED] 
+> as_kin_Matrix <- function(K, ids) {
++     K <- as.matrix(K)[ids, ids]
++     as(as(Matrix(K, sparse = TRUE), "symmetricMatrix"), "CsparseMatrix")
++ }
+> lmekin_h2 <- function(fit) {
++     s2g <- unlist(fit$vcoef)[1]
++     c(s2g = unname(s2g), s2e = fit$sigma^2, h2 = unname(s2g/(s2g + 
++         fit$s .... [TRUNCATED] 
+> lrt_lmekin <- function(fit0, fit1) {
++     stopifnot(fit0$method == "ML", fit1$method == "ML")
++     stat <- 2 * (fit1$loglik - fit0$loglik)
++     d .... [TRUNCATED] 
+> kin_eigen <- function(A) {
++     e <- eigen(as.matrix(A), symmetric = TRUE)
++     list(U = e$vectors, d = pmax(e$values, 0))
++ }
+> lmm_eig <- function(y, X, eig) {
++     yt <- crossprod(eig$U, y)
++     Xt <- crossprod(eig$U, X)
++     n <- length(y)
++     prof <- function(h) {
++  .... [TRUNCATED] 
+> pboot_lrt <- function(y, X0, X1, eig, R = 199, seed = NULL) {
++     if (!is.null(seed)) 
++         set.seed(seed)
++     f0 <- lmm_eig(y, X0, eig)
++  .... [TRUNCATED] 
+> gene_drop <- function(id, father, mother, p, nsim = 1000) {
++     id <- as.character(id)
++     father <- as.character(father)
++     mother <- as.cha .... [TRUNCATED] 
+> genedrop_test <- function(y, X0, snp, Gsim, eig) {
++     wald <- function(g) {
++         f <- lmm_eig(y, cbind(X0, snp = g), eig)
++         (f$beta[ .... [TRUNCATED] 
+> gee_q <- function(expr) {
++     fit <- NULL
++     utils::capture.output(fit <- suppressMessages(eval.parent(substitute(expr))))
++     fit
++ }
+> geewald.test <- function(x, method = c("robust", "naive")) {
++     method <- match.arg(method)
++     cf <- as.data.frame(summary(x)$coefficients)
++  .... [TRUNCATED] 
+> boot_family <- function(fitfun, data, fam = "famcode", 
++     R = 200, seed = NULL) {
++     if (!is.null(seed)) 
++         set.seed(seed)
++     rows .... [TRUNCATED] 
+> grm <- function(G) {
++     p <- colMeans(G, na.rm = TRUE)/2
++     keep <- p > 0 & p < 1
++     Z <- sweep(G[, keep, drop = FALSE], 2, 2 * p[keep])
++  .... [TRUNCATED] 
+> for (obj in c("phenomodel", "snptab29", "kmat0", "famstruc")) if (!exists(obj)) stop("object '", 
++     obj, "' not found: load the study data first ..." ... [TRUNCATED] 
+> snp_col <- colnames(snptab29)[3]
+> snp_raw <- if (inherits(snptab29, "SnpMatrix")) {
++     as(snptab29[, snp_col], "numeric")[, 1]
++ } else snptab29[, snp_col]
+> if (!is.null(rownames(snptab29)) && all(phenomodel$IDgeno %in% 
++     rownames(snptab29))) {
++     snp_raw <- snp_raw[match(phenomodel$IDgeno, rowna .... [TRUNCATED] 
+> auxi <- data.frame(uid = as.character(phenomodel$uid), 
++     famcode = as.character(phenomodel$famcode), IDgeno = as.character(phenomodel$IDgeno),  .... [TRUNCATED] 
+> auxi <- na.omit(auxi)
+> auxi <- auxi[auxi$uid %in% rownames(as.matrix(kmat0)), 
++     ]
+> auxi <- auxi[order(auxi$famcode, auxi$uid), ]
+> rownames(auxi) <- auxi$uid
+> P <- poly(auxi$age, 2)
+> auxi$age1 <- P[, 1]
+> auxi$age2 <- P[, 2]
+> ids <- rownames(auxi)
+> K <- as.matrix(kmat0)[ids, ids]
+> A <- 2 * K
+> stopifnot(isSymmetric(A), all(diag(K) >= 0.5 - 1e-08))
+> cat("n =", nrow(auxi), "individuals in", length(unique(auxi$famcode)), 
++     "families\n")
+n = 302 individuals in 60 families
+> fml <- y ~ sex + age1 + age2 + pc1 + bmico + snp
+> fml0 <- y ~ sex + age1 + age2 + pc1 + bmico
+> Akin <- as_kin_Matrix(A, ids)
+> lmekin1 <- lmekin(update(fml, . ~ . + (1 | uid)), 
++     data = auxi, varlist = list(Akin))
+> lmekin0 <- lmekin(update(fml0, . ~ . + (1 | uid)), 
++     data = auxi, varlist = list(Akin))
+> lmekin1
+Linear mixed-effects kinship model fit by maximum likelihood
+  Data: auxi 
+  Log-likelihood = -964.4271 
+  n= 302 
+
+
+Model:  update(fml, . ~ . + (1 | uid)) 
+Fixed coefficients
+                 Value  Std Error     z       p
+(Intercept) 70.3243353 2.34368116 30.01 0.0e+00
+sexF        -1.1918016 0.67466603 -1.77 7.7e-02
+age1        38.0715715 5.94132732  6.41 1.5e-10
+age2        -0.3970806 5.82358760 -0.07 9.5e-01
+pc1         -0.4494570 0.35932863 -1.25 2.1e-01
+bmico        0.4139733 0.08979294  4.61 4.0e-06
+snp          0.8350537 0.53546261  1.56 1.2e-01
+
+Random effects
+ Group Variable Std Dev  Variance
+ uid   Vmat.1   2.862368 8.193151
+Residual error= 5.231711 
+> lmekin_h2(lmekin1)
+      s2g       s2e        h2 
+ 8.193151 27.370799  0.230378 
+> lrt_lmekin(lmekin0, lmekin1)
+       LR        df         p 
+2.3503222 1.0000000 0.1252571 
+> lme_chol <- lme_kin(fml, auxi, A)
+> lme_eig <- lme_kin(fml, auxi, A, L = make_L(A, "eigen"))
+> lme_null <- lme_kin(fml0, auxi, A)
+> summary(lme_chol)$tTable
+                 Value  Std.Error  DF     t-value      p-value
+(Intercept) 70.3230355 2.37135074 295 29.65526537 1.690322e-90
+sexF        -1.1917421 0.68263556 295 -1.74579556 8.188753e-02
+age1        38.0707541 6.01144368 295  6.33304679 8.944715e-10
+age2        -0.3970565 5.89245099 295 -0.06738392 9.463217e-01
+pc1         -0.4493415 0.36356982 295 -1.23591535 2.174733e-01
+bmico        0.4140182 0.09085406 295  4.55695834 7.608617e-06
+snp          0.8352743 0.54172457 295  1.54188012 1.241747e-01
+> lme_chol$kin
+       s2g        s2e         h2 
+ 8.1805000 27.3812574  0.2300364 
+> anova(lme_null, lme_chol)
+         Model df      AIC      BIC    logLik   Test  L.Ratio p-value
+lme_null     1  8 1947.205 1976.888 -965.6022                        
+lme_chol     2  9 1946.854 1980.248 -964.4271 1 vs 2 2.350331  0.1253
+> lme_reml <- lme_kin(fml, auxi, A, method = "REML")
+> lme_reml$kin
+       s2g        s2e         h2 
+ 8.7252000 27.7428801  0.2392558 
+> lmer1 <- lmer_kin(update(fml, . ~ . + (1 | uid)), 
++     auxi, A)
+> lmer0 <- lmer_kin(update(fml0, . ~ . + (1 | uid)), 
++     auxi, A)
+> summary(lmer1)$coefficients
+              Estimate Std. Error     t value
+(Intercept) 70.3230355 2.34370707 30.00504468
+sexF        -1.1917421 0.67467784 -1.76638694
+age1        38.0707540 5.94136617  6.40774410
+age2        -0.3970565 5.82376062 -0.06817871
+pc1         -0.4493415 0.35933155 -1.25049277
+bmico        0.4140182 0.08979495  4.61070698
+snp          0.8352744 0.53540949  1.56006638
+> anova(lmer0, lmer1)
+Data: NULL
+Models:
+lmer0: NULL
+lmer1: NULL
+      npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(>Chisq)
+lmer0    8 1947.2 1976.9 -965.60    1931.2                     
+lmer1    9 1946.8 1980.2 -964.43    1928.8 2.3503  1     0.1253
+> dz <- add_Z(auxi, make_L(A))
+> dz$all <- factor(1)
+> pql1 <- glmmPQL(fml, random = list(all = pdIdent(attr(dz, 
++     "zform"))), data = dz, family = gaussian, verbose = FALSE)
+> summary(pql1)$tTable["snp", ]
+      Value   Std.Error          DF     t-value     p-value 
+  0.8352743   0.5417246 295.0000000   1.5418801   0.1241747 
+> if (has_pkg("pedigreemm")) {
++     ped_df <- pedigreemm::editPed(sire = as.character(famstruc$father), 
++         dam = as.character(famstruc$mother .... [TRUNCATED] 
+              Estimate Std. Error    t value
+(Intercept) 70.3230352 2.34370708 30.0050445
+sexF        -1.1917421 0.67467784 -1.7663869
+age1        38.0707538 5.94136618  6.4077441
+age2        -0.3970565 5.82376066 -0.0681787
+pc1         -0.4493415 0.35933156 -1.2504927
+bmico        0.4140182 0.08979495  4.6107071
+snp          0.8352744 0.53540948  1.5600665
+> if (has_pkg("hglm")) {
++     Xd <- model.matrix(fml, auxi)
++     hglm1 <- hglm::hglm(X = Xd, y = auxi$y, Z = make_L(A, "eigen"), 
++         conv = 1 .... [TRUNCATED] 
+       h2 
+0.2480912 
+> glm3 <- glm(fml, data = auxi)
+> gee_exch <- gee_q(gee(fml, id = famcode, data = auxi, 
++     family = gaussian, corstr = "exchangeable"))
+> gee_ind <- gee_q(gee(fml, id = famcode, data = auxi, 
++     family = gaussian, corstr = "independence"))
+> geewald.test(gee_exch)["snp", ]
+     Estimate Naive S.E.  Naive z Robust S.E. Robust z     wald      pwald
+snp 0.8553156  0.5364925 1.594273   0.4850117 1.763495 3.109914 0.07781708
+> geewald.test(gee_ind)["snp", ]
+     Estimate Naive S.E. Naive z Robust S.E. Robust z     wald      pwald
+snp 0.9817133  0.5011709 1.95884   0.4705436 2.086339 4.352809 0.03694796
+> Rkin <- cov2cor(A)
+> gee1 <- gee_q(gee(fml, id = rep(1, nrow(auxi)), data = auxi, 
++     family = gaussian, corstr = "fixed", R = Rkin))
+> summary(gee1)$coefficients["snp", ]
+    Estimate   Naive S.E.      Naive z  Robust S.E.     Robust z 
+3.252579e-01 5.082037e-01 6.400147e-01 2.898549e-14 1.122140e+13 
+> rbind(glm = coef(glm3), gee_ind = coef(gee_ind), gee_exch = coef(gee_exch), 
++     gee_kin_1cluster = coef(gee1), lme = fixef(lme_chol))[, "snp", 
++ .... [TRUNCATED] 
+                       snp
+glm              0.9817133
+gee_ind          0.9817133
+gee_exch         0.8553156
+gee_kin_1cluster 0.3252579
+lme              0.8352743
+> bgee <- boot_family(function(d) coef(gee_q(gee(fml, 
++     id = .clus, data = d, family = gaussian, corstr = "exchangeable"))), 
++     transform(aux .... [TRUNCATED] 
+> bgee["snp", ]
+           t0        se     wald         p
+snp 0.8553156 0.4784432 3.195892 0.0738235
+> eigA <- kin_eigen(A)
+> X0 <- model.matrix(fml0, auxi)
+> X1 <- model.matrix(fml, auxi)
+> f1 <- lmm_eig(auxi$y, X1, eigA)
+> h2_vc <- function(v) v[1]/sum(v)
+> v_pql <- c(as.numeric(VarCorr(pql1)[1, "Variance"]), 
++     pql1$sigma^2)
+> cmp <- rbind(lmekin = c(fixef(lmekin1)["snp"], sqrt(diag(as.matrix(lmekin1$var)))[match("snp", 
++     names(fixef(lmekin1)))], lmekin_h2(lmekin1)["h ..." ... [TRUNCATED] 
+> if (exists("pedmm1")) cmp <- rbind(cmp, pedigreemm = c(fixef(pedmm1)["snp"], 
++     summary(pedmm1)$coefficients["snp", "Std. Error"], h2_vc(as.data .... [TRUNCATED] 
+> if (exists("hglm1")) cmp <- rbind(cmp, hglm = c(hglm1$fixef["snp"], 
++     hglm1$SeFe[match("snp", names(hglm1$fixef))], hglm1$varRan/(hglm1$varRan  .... [TRUNCATED] 
+> colnames(cmp) <- c("snp", "se", "h2", "logLik")
+> round(cmp, 4)
+              snp     se     h2    logLik
+lmekin     0.8351 0.5355 0.2304 -964.4271
+lme_chol   0.8353 0.5417 0.2300 -964.4271
+lme_eigen  0.8353 0.5417 0.2300 -964.4271
+lmer_kin   0.8353 0.5354 0.2300 -964.4271
+glmmPQL    0.8353 0.5417 0.2300        NA
+eigen      0.8353 0.5354 0.2300 -964.4271
+pedigreemm 0.8353 0.5354 0.2300 -964.4271
+hglm       0.8229 0.5447 0.2481        NA
+> pboot_lrt(auxi$y, X0, X1, eigA, R = 199, seed = 2)
+       LR   p_chisq    p_boot 
+2.3503315 0.1252564 0.0950000 
+> fs <- famstruc
+> Gsim <- gene_drop(fs$uid, fs$father, fs$mother, p = mean(auxi$snp)/2, 
++     nsim = 999)[ids, ]
+> genedrop_test(auxi$y, X0, auxi$snp, Gsim, eigA)
+      wald    p_chisq p_genedrop 
+ 2.4338165  0.1187435  0.1260000 
+> Gnum <- if (inherits(snptab29, "SnpMatrix")) as(snptab29, 
++     "numeric") else as.matrix(snptab29)
+> if (!is.null(rownames(Gnum)) && all(auxi$IDgeno %in% 
++     rownames(Gnum))) {
++     Gnum <- Gnum[auxi$IDgeno, , drop = FALSE]
++     Agrm <- grm(Gnu .... [TRUNCATED] 
+        s2g         s2e          h2 
+ 0.49179640 35.03703123  0.01384218 
+> if (inherits(snptab29, "SnpMatrix") && has_pkg("snpStats")) {
++     S <- 1 - as.matrix(snpStats::ibsDist(snpStats::ibsCount(snptab29)))
++     S <- S .... [TRUNCATED] 
+> set.seed(3)
+> auxi$y1 <- auxi$y
+> auxi$y2 <- auxi$y + 10 + rnorm(nrow(auxi))
+> n <- nrow(auxi)
+> auxi2 <- rbind(auxi, auxi)
+> auxi2$trait <- factor(rep(c("y1", "y2"), each = n))
+> auxi2$yy <- c(auxi$y1, auxi$y2)
+> auxi2$uidE <- auxi2$uid
+> rownames(auxi2) <- paste(rep(ids, 2), rep(1:2, each = n), 
++     sep = "_")
+> mlmer1 <- lmer_kin(yy ~ trait + sex + age1 + age2 + 
++     pc1 + bmico + snp + (0 + trait | uid) + (0 + trait | uidE), 
++     auxi2, A)
+> VarCorr(mlmer1)
+ Groups   Name    Std.Dev. Corr  
+ uid      traity1 2.85335        
+          traity2 2.81523  0.997 
+ uidE     traity1 5.21814        
+          traity2 5.26701  0.990 
+ Residual         0.43067        
+> attr(VarCorr(mlmer1)$uid, "correlation")[1, 2]
+[1] 0.9967992
+> uid <- as.character(1:120)
+> father <- c(rep(NA, 20), rep(1:10, 10))
+> mother <- c(rep(NA, 20), rep(11:20, 10))
+> famstruca <- data.frame(uid = uid, father = as.character(father), 
++     mother = as.character(mother), famcode = c(1:10, 1:10, rep(1:10, 
++         .... [TRUNCATED] 
+> kmata <- kinship(famstruca$uid, famstruca$father, 
++     famstruca$mother)
+> dimnames(kmata) <- list(uid, uid)
+> summary(diag(kmata))
+   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+    0.5     0.5     0.5     0.5     0.5     0.5 
+> set.seed(4)
+> idc <- as.character(21:120)
+> Asim <- 2 * kmata[idc, idc]
+> g <- drop(make_L(Asim) %*% rnorm(100)) * sqrt(10)
+> x <- rnorm(100, 5, 5)
+> data0 <- data.frame(uid = idc, x = x, y = 3 - 6 * 
++     x + g + rnorm(100, 0, sqrt(20)), famcode = famstruca[idc, 
++     "famcode"], row.names = id .... [TRUNCATED] 
+> sim_lme_chol <- lme_kin(y ~ x, data0, Asim)
+> sim_lme_eig <- lme_kin(y ~ x, data0, Asim, L = make_L(Asim, 
++     "eigen"))
+> sim_lmer <- lmer_kin(y ~ x + (1 | uid), data0, Asim)
+> sim_lmekin <- lmekin(y ~ x + (1 | uid), data = data0, 
++     varlist = list(as_kin_Matrix(Asim, idc)))
+> sim_eig <- lmm_eig(data0$y, model.matrix(~x, data0), 
++     kin_eigen(Asim))
+> rbind(lme_chol = c(fixef(sim_lme_chol), sim_lme_chol$kin["h2"], 
++     logLik = logLik(sim_lme_chol)), lme_eig = c(fixef(sim_lme_eig), 
++     sim_lm .... [TRUNCATED] 
+         (Intercept)         x         h2   logLik
+lme_chol    5.204819 -6.194579 0.06054091 -298.994
+lme_eig     5.204819 -6.194579 0.06054091 -298.994
+lmer        5.204818 -6.194579 0.06054056 -298.994
+lmekin      5.204818 -6.194579 0.06053938 -298.994
+eigen       5.204821 -6.194580 0.06054985 -298.994
