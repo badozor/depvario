@@ -88,8 +88,26 @@ Each function has a help page, for example `?variogram.glm` and `?dist.sph`. Run
 
 ## References
 
+Spatial dependence
+
+- Besag, J., York, J. and Mollié, A. (1991). Bayesian image restoration, with two applications in spatial statistics. *Annals of the Institute of Statistical Mathematics* 43(1), 1–20. <https://doi.org/10.1007/BF00116466>
 - Cressie, N. (1993). *Statistics for Spatial Data*, revised edition. Wiley, New York.
 - Zuur, A. F., Ieno, E. N., Walker, N. J., Saveliev, A. A. and Smith, G. M. (2009). *Mixed Effects Models and Extensions in Ecology with R*. Springer, New York.
+
+GEE and mixed models
+
+- Bates, D., Mächler, M., Bolker, B. and Walker, S. (2015). Fitting linear mixed-effects models using lme4. *Journal of Statistical Software* 67(1). <https://doi.org/10.18637/jss.v067.i01>
+- Breslow, N. E. and Clayton, D. G. (1993). Approximate inference in generalized linear mixed models. *Journal of the American Statistical Association* 88(421), 9–25. <https://doi.org/10.1080/01621459.1993.10594284>
+- Lee, Y. and Nelder, J. A. (1996). Hierarchical generalized linear models. *Journal of the Royal Statistical Society, Series B* 58(4), 619–656. <https://doi.org/10.1111/j.2517-6161.1996.tb02105.x>
+- Liang, K.-Y. and Zeger, S. L. (1986). Longitudinal data analysis using generalized linear models. *Biometrika* 73(1), 13–22. <https://doi.org/10.1093/biomet/73.1.13>
+- Mancl, L. A. and DeRouen, T. A. (2001). A covariance estimator for GEE with improved small-sample properties. *Biometrics* 57(1), 126–134. <https://doi.org/10.1111/j.0006-341X.2001.00126.x>
+
+Kinship models
+
+- Henderson, C. R. (1976). A simple method for computing the inverse of a numerator relationship matrix used in prediction of breeding values. *Biometrics* 32(1). <https://doi.org/10.2307/2529339>
+- Rönnegård, L., Shen, X. and Alam, M. (2010). hglm: a package for fitting hierarchical generalized linear models. *The R Journal* 2(2). <https://doi.org/10.32614/RJ-2010-009>
+- Therneau, T. M. The lmekin function. Vignette of the R package coxme.
+- Vazquez, A. I., Bates, D. M., Rosa, G. J. M., Gianola, D. and Weigel, K. A. (2010). Technical note: an R package for fitting generalized linear mixed models in animal breeding. *Journal of Animal Science* 88(2), 497–504. <https://doi.org/10.2527/jas.2009-1952>
 
 ## License
 
